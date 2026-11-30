@@ -1031,3 +1031,4 @@ graph TD
 - [x] **V11-11** — Central de Ajuda Rica e Interativa (`/ajuda` — FEAT-UX-02)
 - [x] **V11-12** — Detecção Inteligente de PWA e Modal de Instalação Mobile (`/portal` — FEAT-PWA-01)
 - [x] **V11-13** — Estabilização de Períodos Aquisitivos e Solicitações de Férias (BUG-30)
+- [x] **V11-14** — Estabilização do Módulo de Documentos, Assinaturas e Templates (BUG-31)

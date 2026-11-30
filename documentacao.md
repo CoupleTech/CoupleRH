@@ -1542,6 +1542,11 @@ A plataforma deve gerenciar vínculos trabalhistas, documentos, jornadas, folha 
      - Adicionadas as colunas `vesting_period_id`, `days_taken`, `cash_allowance_days`, `company_id` e `worker_id` em `public.vacation_schedules`.
      - Triggers de sincronização bidirecional e preenchimento automático a partir de `contracts`.
      - Suporte no `dataBridgeRoutes.ts` para alias `vacation_requests` -> `vacation_schedules`, relação embutida `vacation_vesting_periods` e ordenação por `start_date` / `end_date`.
+  9. **Estabilização do Módulo de Documentos, Assinaturas e Templates (BUG-31)**:
+     - Migration `0056_documents_vault_and_worker_personal_docs.sql` adicionando colunas de assinatura digital (`document_type`, `doc_type`, `file_url`, `document_hash`, `hash_original`, `hash_signed`, `signed_file_url`, `verification_code`, `requires_employee_signature`, `requires_otp`, `signature_level`, `source_ref`, `due_at`, `signed_at`, `metadata`, `deleted_at`, `company_id`) em `public.employee_documents`.
+     - Criação da tabela canônica `public.worker_personal_documents` com RLS e isolamento multitenant para documentos enviados pelos colaboradores.
+     - Criação da tabela canônica `public.document_templates` com RLS, isolamento multitenant e seed de 4 modelos padrão de contratos, políticas e acordos.
+     - Funções RPC `update_worker_document_status` e `get_worker_personal_documents` criadas e liberadas no Fastify Data Bridge.
 
 - **Status de Homologação**:
   - Compilação total do Monorepo (`npm run build`): **100% de sucesso (0 erros)**.
