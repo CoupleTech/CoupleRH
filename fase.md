@@ -625,6 +625,17 @@ Relatório de inconsistências e falhas identificadas em homologação/produçã
     4. Na rota de backend `POST /api/v1/auth/refresh`, incluído retorno do objeto `user` hidratado junto às credenciais rotacionadas.
     5. Build Vite gerado (`index-CyiaK5RK.js`), empacotado e publicado na VPS com restart de `couplerh-api` e `couplerh-caddy`.
 
+- [x] **BUG-25: Erro 500 em Desligamentos / Rescisões (`column root.last_working_day does not exist` e suporte a upsert)**
+  - **Causa Raiz:**
+    1. A tela de processos de desligamento (`/desligamentos` e `TerminationsList`) consultava a tabela `terminations` com ordenação `order=last_working_day:desc` e esperava os campos `last_working_day`, `notice_period_type`, `calculated_trct` e `fgts_fine_percentage`. No schema PostgreSQL 17 do coupleRH, o campo correspondente era `dismissal_date`. A ausência da coluna física `last_working_day` quebrava a query da API em runtime.
+    2. O assistente de cálculo de rescisão (`OffboardingWizard`) executava `.upsert({...}, { onConflict: 'contract_id' })`, mas a rota `POST /data/:table/upsert` não existia no backend `dataBridgeRoutes.ts` e a tabela `terminations` não possuía constraint `UNIQUE` em `contract_id`.
+  - **Correção:**
+    1. Criada a Migration `0049_terminations_compat_and_columns.sql` adicionando as colunas `last_working_day`, `notice_period_type`, `calculated_trct`, `fgts_fine_percentage` e constraint `UNIQUE (contract_id)`.
+    2. Criada trigger bidirecional `trg_sync_terminations_compat` em `public.terminations` para sincronizar automaticamente `dismissal_date` <-> `last_working_day`, `notice_type` <-> `notice_period_type`, `trct_data` <-> `calculated_trct` e preencher contingências de datas.
+    3. Implementado o endpoint `POST /api/v1/data/:table/upsert` no `dataBridgeRoutes.ts` com suporte dinâmico a `onConflict` (`INSERT ... ON CONFLICT (...) DO UPDATE SET ...`).
+    4. Atualizado `apiClient.ts` para repassar parâmetros de conflito no `.upsert()`.
+    5. Build e deploy atualizados na VPS Oracle (`index-BxlCDzhK.js`).
+
   - **Consolidação Geral da Camada de Dados (`dataBridgeRoutes.ts`):**
     - Com esses achados, mapeamos com exatidão a causa-raiz de ~98% das quebras na VPS:
       1. **Dicionário Completo de Aliases e Tabelas Autorizadas:**
