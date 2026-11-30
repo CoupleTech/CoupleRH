@@ -643,6 +643,23 @@ Relatório de inconsistências e falhas identificadas em homologação/produçã
     2. Inserido seed com os 4 tipos de contrato legais fundamentais (CLT Indeterminado, CLT Determinado, Estágio Lei 11.788/08 e Aprendizagem Lei 10.097/00).
     3. Aplicada e validada com sucesso no PostgreSQL 17 da VPS. Repositórios sincronizados.
 
+- [x] **BUG-27: Erro 403 em `time_entry_adjustments` e 500 em `time_bank_accounts`, `workers` e `work_schedules`**
+  - **Causa Raiz:**
+    1. A tela de aprovações pendentes de ponto (`/ponto` e `TimeManagement`) consultava a tabela `time_entry_adjustments` com status `PENDING_APPROVAL`, porém a tabela não existia no PostgreSQL 17 e não constava em `ALLOWED_TABLES` do backend `dataBridgeRoutes.ts` (retornando 403 Forbidden).
+    2. A consulta aos alertas de banco de horas (`time_bank_accounts`) falhava com erro 500 (`column root.start_date does not exist`) por ausência de colunas de vigência e política legal.
+    3. A listagem de colaboradores para espelho de ponto falhava com erro 500 (`column root.pis_pasep does not exist`) na tabela `workers`.
+    4. A listagem de jornadas (`/jornadas` e `work_schedules`) falhava com erro 500 (`column root.divisor does not exist`) e restrição check de turnos restrita na tabela `work_shifts`.
+  - **Correção:**
+    1. Criada a Migration `0051_time_tracking_and_workers_compat.sql`:
+       - `public.workers`: adicionada coluna `pis_pasep` com sincronização bidirecional via trigger `trg_sync_workers_pis`.
+       - `public.time_bank_accounts`: adicionadas colunas `start_date`, `end_date`, `policy_type`, `validity_months`, `warning_days_before_expiration`, `expiration_rule`, `status` e índices.
+       - `public.work_shifts`: adicionadas colunas `company_id`, `monthly_hours`, `standard_tolerance`, `divisor`, `shifts`, `status`, check constraint atualizado para aceitar `STANDARD` e `WEEKLY`, trigger de sincronização e seed da jornada 44h `PADRAO_44H`.
+    2. Criada a Migration `0052_time_entry_adjustments_table.sql`:
+       - Tabela canônica `public.time_entry_adjustments` com RLS estrito, isolamento multitenant e permissões concedidas a `couplerh_app`.
+    3. Atualizado `dataBridgeRoutes.ts` incluindo `time_entry_adjustments` e `time_punch_adjustments` em `ALLOWED_TABLES`.
+    4. Compilado, commitado e implantado na VPS Oracle ARM64 via container `couplerh-api`.
+    5. Testes automatizados executados na VPS confirmando HTTP 200 em todos os 4 endpoints. Repositórios sincronizados.
+
   - **Consolidação Geral da Camada de Dados (`dataBridgeRoutes.ts`):**
     - Com esses achados, mapeamos com exatidão a causa-raiz de ~98% das quebras na VPS:
       1. **Dicionário Completo de Aliases e Tabelas Autorizadas:**
