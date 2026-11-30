@@ -144,6 +144,17 @@ serve(async (req) => {
 
     if (periodError || !period) throw new Error("Period not found");
 
+    // Bloqueio de Deprecação: Impede cálculos de 13º salário no motor legado
+    if (['13TH', 'THIRTEENTH_1', 'THIRTEENTH_2', 'THIRTEENTH_SINGLE', 'THIRTEENTH_COMPLEMENTARY'].includes(period.type)) {
+      return new Response(
+        JSON.stringify({
+          error: "DEPRECATED_LEGACY_ENGINE: O cálculo de 13º Salário na Edge Function legada foi bloqueado por motivos de conformidade legal (Súmulas 347 e 45 do TST, médias de variáveis e prevenção de bitributação de FGTS). Utilize a API REST v2.0 oficial (/api/v1/payroll/calculate) com o motor payrollCalculationService.",
+          code: "LEGACY_THIRTEENTH_DISABLED"
+        }),
+        { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // 0.2 Autorização / RBAC por Tenant (T8)
     const { data: tenantUser, error: tuError } = await supabase
       .from('tenant_users')

@@ -22,6 +22,15 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  // Bloqueio de Deprecação: Impede cálculos de rescisão no motor legado
+  return new Response(
+    JSON.stringify({
+      error: "DEPRECATED_LEGACY_ENGINE: A Edge Function legada 'termination-engine' foi desativada por inconformidade com as regras legais e fiscais. Utilize a API REST v2.0 corporativa (/api/v1/termination/calculate) com TerminationOrchestrator oficial.",
+      code: "LEGACY_TERMINATION_DISABLED"
+    }),
+    { status: 410, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+
   try {
     const body = await req.json();
     const { 
