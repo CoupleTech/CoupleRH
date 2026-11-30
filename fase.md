@@ -660,6 +660,27 @@ Relatório de inconsistências e falhas identificadas em homologação/produçã
     4. Compilado, commitado e implantado na VPS Oracle ARM64 via container `couplerh-api`.
     5. Testes automatizados executados na VPS confirmando HTTP 200 em todos os 4 endpoints. Repositórios sincronizados.
 
+- [x] **BUG-28: Erros 500 em `time_daily_summary`, `afd_files`, `time_entry_adjustments`, `workers` e `time_bank_accounts` (`worker_id`, `company_id`, `contract_id`)**
+  - **Causa Raiz:**
+    1. `time_daily_summary` (`time_punch_daily_summaries`): A query de resumos diários falhava com erro 500 (`column root.worker_id does not exist`) porque a tabela no banco não continha a coluna física `worker_id` nem `date`. Além disso, o construtor de relações de `dataBridgeRoutes.ts` gerava `"root".worker_id` em consultas com subqueries de workers aninhadas em `employment_contracts`.
+    2. `afd_files`: A listagem de arquivos AFD falhava com erro 500 (`column root.company_id does not exist`) porque estava mapeada no alias incorreto para `stored_files` (que não possuía `company_id`, `device_id`, hashes ou metadados de importação AFD).
+    3. `time_entry_adjustments`: Falhava com erro 500 (`column root.worker_id does not exist`) em virtude da ausência da coluna física `worker_id`.
+    4. `workers`: A listagem de colaboradores falhava com erro 500 (`column root.contract_id does not exist`) ao requisitar dados de contratos e regimes em cascata sem a coluna física `contract_id`.
+    5. `time_bank_accounts`: Falhava com erro 500 (`column root.worker_id does not exist`) por ausência de `worker_id` físico.
+  - **Correção:**
+    1. Criada a Migration `0053_time_tracking_deep_compat_and_afd.sql`:
+       - `time_punch_daily_summaries`: adicionadas as colunas `worker_id`, `company_id`, `date`, campos de minutos, inconsistências, aprovador e expansão do check constraint de status (`PENDING_APPROVAL`, `JUSTIFIED`, `INCONSISTENT`, `DAY_OFF`), com trigger de sincronização de datas e horas/minutos.
+       - `time_bank_accounts`: adicionada a coluna `worker_id` com trigger de sincronização.
+       - `time_entry_adjustments`: adicionadas as colunas `worker_id` e `company_id` com trigger de sincronização.
+       - `workers`: adicionadas as colunas `contract_id` e `company_id` com backfill do contrato principal ativo.
+       - `afd_files`: criada a tabela canônica `public.afd_files` com RLS, índices e permissões completas.
+    2. Em `dataBridgeRoutes.ts`:
+       - Removido o alias de `afd_files` para `stored_files` e adicionado `afd_files` em `ALLOWED_TABLES`.
+       - Refatorado todo o gerador de relações para extrair chaves de forma segura via `(to_jsonb("root".*) ->> 'col_name')::uuid` prevenindo erros de validação estática de colunas no PostgreSQL 17.
+       - Adicionado tratamento especial para `employment_contracts` quando a raiz for `workers` (retornando array agregado com cargos e departamentos).
+       - Suportada a relação com `time_devices` para arquivos AFD.
+    3. Compilado, commitado e publicado na VPS Oracle ARM64. Repositórios sincronizados.
+
   - **Consolidação Geral da Camada de Dados (`dataBridgeRoutes.ts`):**
     - Com esses achados, mapeamos com exatidão a causa-raiz de ~98% das quebras na VPS:
       1. **Dicionário Completo de Aliases e Tabelas Autorizadas:**
