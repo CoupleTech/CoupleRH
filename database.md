@@ -18075,5 +18075,10 @@ ALTER TABLE public.contracts
 - **`public.workers`**: Adicionadas as colunas `company_id UUID REFERENCES companies(id) ON DELETE CASCADE` e `contract_id UUID REFERENCES contracts(id) ON DELETE SET NULL` com backfill do contrato ativo principal.
 - **`public.afd_files`**: Tabela canônica de arquivos AFD (`id UUID PRIMARY KEY`, `tenant_id`, `company_id`, `device_id`, `file_name`, `file_hash`, `file_size_bytes`, `period_start`, `period_end`, `total_records`, `imported_records`, `duplicate_records`, `rejected_records`, `status`, `error_message`, `uploaded_by`, `created_at`, `updated_at`). Índices compostos, RLS `ENABLE` + `FORCE`, política de isolamento multitenant `afd_files_isolation_policy` e concessões à role `couplerh_app`.
 
+### Migration `0054_timesheet_contests_and_closures_compat.sql` — FASE V11 (BUG-29: Contestações de Espelho e Compatibilidade de Fechamentos)
+- **`public.timesheet_closures`**: Adicionadas as colunas `period_start DATE`, `period_end DATE`, `company_id UUID REFERENCES companies(id) ON DELETE CASCADE`, `worker_id UUID REFERENCES workers(id) ON DELETE CASCADE`, trigger `trg_sync_timesheet_closures` para sincronização de períodos e contratos, e índices compostos por data e empresa.
+- **`public.timesheet_contests`**: Tabela canônica de contestações de espelho de ponto pelo colaborador (`id UUID PRIMARY KEY`, `tenant_id UUID NOT NULL REFERENCES tenants(id)`, `company_id UUID REFERENCES companies(id)`, `contract_id UUID NOT NULL REFERENCES contracts(id)`, `worker_id UUID REFERENCES workers(id)`, `timesheet_id UUID REFERENCES timesheet_closures(id)`, `reason TEXT NOT NULL`, `affected_dates TEXT[]`, `attachment_url TEXT`, `status TEXT CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED'))`, `reviewed_by UUID REFERENCES users(id)`, `review_notes TEXT`, `reviewed_at TIMESTAMPTZ`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`). Índices por status e contrato, RLS `ENABLE` + `FORCE`, isolamento multitenant `timesheet_contests_isolation_policy` e concessões à role `couplerh_app`.
+
+
 
 

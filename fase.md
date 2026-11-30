@@ -681,6 +681,18 @@ Relatório de inconsistências e falhas identificadas em homologação/produçã
        - Suportada a relação com `time_devices` para arquivos AFD.
     3. Compilado, commitado e publicado na VPS Oracle ARM64. Repositórios sincronizados.
 
+- [x] **BUG-29: Erro 403 Forbidden em `timesheet_contests` e suporte a `timesheet_closures`**
+  - **Causa Raiz:** A consulta da aba de aprovações pendentes em `TimeManagement` solicitava a tabela `timesheet_contests` com joins aninhados em `employment_contracts` e `timesheets(period_start, period_end)`. A tabela `timesheet_contests` não existia no PostgreSQL 17, `timesheets` não estava mapeada para `timesheet_closures` e nenhuma das duas constava em `ALLOWED_TABLES` (retornando 403 Forbidden).
+  - **Correção:**
+    1. Criada a Migration `0054_timesheet_contests_and_closures_compat.sql`:
+       - `timesheet_closures`: adicionadas as colunas `period_start`, `period_end`, `company_id`, `worker_id` com trigger de cálculo automático a partir de `year`/`month`/`contracts` e índices.
+       - `timesheet_contests`: criada a tabela canônica com integridade referencial a contratos e fechamentos de espelho, status (`PENDING`, `APPROVED`, `REJECTED`), isolamento RLS e permissões ao `couplerh_app`.
+    2. Em `dataBridgeRoutes.ts`:
+       - Adicionado alias `timesheets: 'timesheet_closures'`.
+       - Adicionadas `timesheet_closures` e `timesheet_contests` em `ALLOWED_TABLES`.
+       - Adicionada subquery para a relação embutida `timesheets(period_start, period_end)`.
+    3. Compilado, commitado e implantado na VPS Oracle ARM64. Repositórios sincronizados.
+
   - **Consolidação Geral da Camada de Dados (`dataBridgeRoutes.ts`):**
     - Com esses achados, mapeamos com exatidão a causa-raiz de ~98% das quebras na VPS:
       1. **Dicionário Completo de Aliases e Tabelas Autorizadas:**
