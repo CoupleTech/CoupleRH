@@ -613,6 +613,18 @@ Relatório de inconsistências e falhas identificadas em homologação/produçã
     2. O backend passou a retornar o `refreshToken` também no corpo JSON de login e refresh.
     3. No frontend (`apiClient.ts`), foi implementado um mecanismo resiliente de backup de sessão que restaura o token ativo no F5 e valida via `/me`, garantindo persistência ininterrupta da sessão em qualquer protocolo.
 
+- [x] **BUG-24: Erro 401 desnecessário em `POST /api/v1/auth/refresh` no console e perda de `refreshToken` no `saveSessionBackup`**
+  - **Causa Raiz:**
+    1. No arranque da SPA, `getSession()` executava uma tentativa cega de `apiClient.auth.refresh()` via cookie mesmo quando o usuário estava deslogado (sem nenhum token prévio ou backup local). Embora o erro fosse capturado em bloco `catch`, o motor de rede dos navegadores modernos (Chrome/Edge/Firefox) sempre loga qualquer resposta HTTP 4xx/5xx em vermelho no console de desenvolvedor.
+    2. Em `apiClient.ts`, chamadas a `setAccessToken(token, user)` subsequentes ao login (como na hidratação de perfil via `getMe()`) não repassavam o terceiro argumento `refreshToken`, fazendo com que `saveSessionBackup` sobrescrevesse e limpasse o `refreshToken` do `localStorage`. Ao dar F5 posteriormente, não havia token de renovação disponível, acionando logout.
+    3. Concorrência na renovação de token podia disparar rotação com reuso de token revogado, ativando a proteção de replay attack no `tokenService`.
+  - **Correção:**
+    1. Em `apiClient.ts`, `saveSessionBackup` passou a preservar o `refreshToken` pré-existente caso não seja fornecido um novo explicitamente.
+    2. Em `getSession()`, adicionada guarda estrita: se não há access token nem refresh token em cache, a função resolve `{ data: { session: null }, error: null }` imediatamente, suprimindo requisições de rede avulsas e zerando qualquer erro 401 no console.
+    3. No `executeRequest`, adicionada proteção com envio do `refreshToken` no corpo e captura de tokens em formato camelCase (`accessToken`) e snake_case (`access_token`).
+    4. Na rota de backend `POST /api/v1/auth/refresh`, incluído retorno do objeto `user` hidratado junto às credenciais rotacionadas.
+    5. Build Vite gerado (`index-CyiaK5RK.js`), empacotado e publicado na VPS com restart de `couplerh-api` e `couplerh-caddy`.
+
   - **Consolidação Geral da Camada de Dados (`dataBridgeRoutes.ts`):**
     - Com esses achados, mapeamos com exatidão a causa-raiz de ~98% das quebras na VPS:
       1. **Dicionário Completo de Aliases e Tabelas Autorizadas:**
