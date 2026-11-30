@@ -1537,6 +1537,11 @@ A plataforma deve gerenciar vínculos trabalhistas, documentos, jornadas, folha 
      - Componente `PwaInstallPrompt.tsx` com banner responsivo, disparo de instalação nativa no Android e passo a passo ilustrado para Safari no iPhone.
   7. **Central de Ajuda Interativa (`/ajuda` — FEAT-UX-02)**:
      - Barra de busca dinâmica, guias sequenciais (playbooks operacionais com deep-linking), acordeom de FAQ e canais oficiais de suporte técnico e parâmetros legais.
+  8. **Estabilização de Períodos Aquisitivos e Férias (BUG-30)**:
+     - Migration `0055_vacation_periods_and_requests_compat.sql` adicionando colunas `start_date`, `end_date`, `concessive_start_date`, `concessive_end_date`, `earned_days`, `taken_days`, `remaining_days`, `company_id` e `worker_id` em `public.vacation_periods`.
+     - Adicionadas as colunas `vesting_period_id`, `days_taken`, `cash_allowance_days`, `company_id` e `worker_id` em `public.vacation_schedules`.
+     - Triggers de sincronização bidirecional e preenchimento automático a partir de `contracts`.
+     - Suporte no `dataBridgeRoutes.ts` para alias `vacation_requests` -> `vacation_schedules`, relação embutida `vacation_vesting_periods` e ordenação por `start_date` / `end_date`.
 
 - **Status de Homologação**:
   - Compilação total do Monorepo (`npm run build`): **100% de sucesso (0 erros)**.

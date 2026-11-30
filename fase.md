@@ -1030,3 +1030,4 @@ graph TD
 - [x] **V11-10** — Correções Visuais e de Interface Pontuais (BUG-08 e BUG-09)
 - [x] **V11-11** — Central de Ajuda Rica e Interativa (`/ajuda` — FEAT-UX-02)
 - [x] **V11-12** — Detecção Inteligente de PWA e Modal de Instalação Mobile (`/portal` — FEAT-PWA-01)
+- [x] **V11-13** — Estabilização de Períodos Aquisitivos e Solicitações de Férias (BUG-30)
