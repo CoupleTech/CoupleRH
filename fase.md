@@ -636,6 +636,13 @@ Relatório de inconsistências e falhas identificadas em homologação/produçã
     4. Atualizado `apiClient.ts` para repassar parâmetros de conflito no `.upsert()`.
     5. Build e deploy atualizados na VPS Oracle (`index-BxlCDzhK.js`).
 
+- [x] **BUG-26: Erro 500 em Tipos de Contrato (`column root.company_id does not exist`)**
+  - **Causa Raiz:** A tela de tipos de contrato (`/tipos-de-contrato` e `ContractTypes/List`) executa consulta com projeção em `companies` e filtro multi-empresa `__or=company_id.eq.UUID,company_id.is.null`. No banco relacional, `public.contract_types` não possuía a coluna `company_id` nem campos de modelo contratual (`category`, `term_type`, `default_days`, `status`).
+  - **Correção:**
+    1. Criada a Migration `0050_contract_types_company_and_fields.sql` adicionando `company_id UUID REFERENCES public.companies(id)`, `category`, `term_type`, `default_days`, `status`, flexibilização de `code` NOT NULL com trigger de auto-geração e índices de busca.
+    2. Inserido seed com os 4 tipos de contrato legais fundamentais (CLT Indeterminado, CLT Determinado, Estágio Lei 11.788/08 e Aprendizagem Lei 10.097/00).
+    3. Aplicada e validada com sucesso no PostgreSQL 17 da VPS. Repositórios sincronizados.
+
   - **Consolidação Geral da Camada de Dados (`dataBridgeRoutes.ts`):**
     - Com esses achados, mapeamos com exatidão a causa-raiz de ~98% das quebras na VPS:
       1. **Dicionário Completo de Aliases e Tabelas Autorizadas:**
