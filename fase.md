@@ -1033,6 +1033,7 @@ graph TD
 - [x] **V11-13** — Estabilização de Períodos Aquisitivos e Solicitações de Férias (BUG-30)
 - [x] **V11-14** — Estabilização do Módulo de Documentos, Assinaturas e Templates (BUG-31)
 - [x] **V11-15** — Correção Integrada de SST, Auditoria, RBAC, MFA, CNAB 240, Modelos CSV e Redesign de `/implantacao` (BUG-32)
+- [x] **V11-16** — Estabilização da View `user_profiles` e RPC `list_tenant_users_with_profiles` para Gestão de Usuários RBAC (BUG-33)
 
 ---
 
@@ -1060,9 +1061,9 @@ Novo item de primeiro nível no menu lateral (`DashboardLayout.tsx`), estruturad
 
 ---
 
-### 2. Arquitetura de Banco de Dados (Migrations Planejadas: `0058` e `0059`)
+### 2. Arquitetura de Banco de Dados (Migrations Planejadas: `0059` e `0060`)
 
-#### 2.1 Organograma Vivo & Liderança Compartilhada (`0058_dho_org_chart_and_shared_leadership.sql`)
+#### 2.1 Organograma Vivo & Liderança Compartilhada (`0059_dho_org_chart_and_shared_leadership.sql`)
 - **`public.org_units`** (Unidades/Times/Áreas do Organograma):
   - `id UUID PK`, `tenant_id UUID`, `company_id UUID`, `parent_unit_id UUID REFERENCES org_units(id)` (árvore hierárquica recursiva), `department_id UUID`, `cost_center_id UUID`, `name TEXT`, `code VARCHAR(50)`, `unit_type VARCHAR(30)` (`COMPANY`, `BOARD`, `DIRECTORATE`, `MANAGEMENT`, `AREA`, `SQUAD`, `TEAM`), `approval_policy VARCHAR(20) DEFAULT 'ANY_LEADER'` (`ANY_LEADER` — qualquer co-líder aprova, ou `ALL_LEADERS` — aprovação conjunta), `color_hex VARCHAR(20)`, `sort_order INT`, `is_active BOOLEAN`, `created_at`, `updated_at`.
 - **`public.org_unit_leaders`** (Suporte nativo a **Liderança Compartilhada / Co-Liderança / Interino**):
@@ -1075,7 +1076,7 @@ Novo item de primeiro nível no menu lateral (`DashboardLayout.tsx`), estruturad
   - `public.get_worker_leaders(p_worker_id UUID)`: retorna todos os líderes ativos de um colaborador (usado para roteamento de férias, ponto e matriz da Avaliação 360º).
 - **RLS `ENABLE` + `FORCE ROW LEVEL SECURITY`** em todas as tabelas com isolamento por `tenant_id = current_app_tenant_id()`.
 
-#### 2.2 Motor de Avaliação 360º com Sigilo Blindado (`0059_dho_evaluation_360_engine.sql`)
+#### 2.2 Motor de Avaliação 360º com Sigilo Blindado (`0060_dho_evaluation_360_engine.sql`)
 - **`public.dho_question_bank`** (Banco de Competências & Perguntas):
   - `id UUID PK`, `tenant_id UUID`, `pillar VARCHAR(30)` (`PERFORMANCE`, `POTENTIAL`, `CULTURE`, `LEADERSHIP`, `TECHNICAL`), `category TEXT`, `question_text TEXT`, `helper_text TEXT`, `answer_type VARCHAR(20)` (`SCALE_1_5`, `SCALE_1_10`, `OPEN_TEXT`, `YES_NO`), `target_audience VARCHAR(20)` (`ALL`, `LEADERS_ONLY`, `NON_LEADERS`), `weight NUMERIC(5,2) DEFAULT 1.0`, `is_required BOOLEAN DEFAULT true`, `is_active BOOLEAN DEFAULT true`, `created_at`.
 - **`public.dho_evaluation_cycles`** (Ciclos de Avaliação):
@@ -1101,7 +1102,7 @@ Novo item de primeiro nível no menu lateral (`DashboardLayout.tsx`), estruturad
 ### 3. Escopo Técnico Detalhado da Fase V12 (Etapas Sequenciais)
 
 #### `V12-01` — Banco de Dados DHO: Organograma, Liderança Compartilhada & Motor 360º
-- Criar e aplicar Migrations `0058` e `0059`, seeds iniciais do Banco de Perguntas (20+ perguntas corporativas prontas de Desempenho, Potencial, Liderança e Cultura) e novas permissões RBAC (`manage_dho`, `view_dho_results`, `approve_team_vacations`, `view_team_time_bank`).
+- Criar e aplicar Migrations `0059` e `0060`, seeds iniciais do Banco de Perguntas (20+ perguntas corporativas prontas de Desempenho, Potencial, Liderança e Cultura) e novas permissões RBAC (`manage_dho`, `view_dho_results`, `approve_team_vacations`, `view_team_time_bank`).
 
 #### `V12-02` — API Backend DHO & Workflows Baseados no Organograma (`/api/v1/dho/*` e `/api/v1/leader/*`)
 - **Rotas de Organograma (`dhoOrgRoutes.ts`):**
@@ -1164,7 +1165,7 @@ Sugestões adicionais de altíssimo valor percebido integradas ao DHO e ao PWA:
 ### 4. Checklist de Execução da Fase V12 (Pipeline Sequencial)
 
 ```
-[V12-01: Migrations 0058/0059 & RBAC] ➔ [V12-02: APIs DHO, Organograma & Líder]
+[V12-01: Migrations 0059/0060 & RBAC] ➔ [V12-02: APIs DHO, Organograma & Líder]
                   ⬇
 [V12-03: Organograma Visual Interativo] ➔ [V12-04: Ciclos 360º & Perguntas]
                   ⬇
@@ -1173,7 +1174,7 @@ Sugestões adicionais de altíssimo valor percebido integradas ao DHO e ao PWA:
 [V12-07: Pulse Clima, PDI, Kudos & Push] ➔ [Homologação, Testes & Deploy VPS]
 ```
 
-- [ ] **V12-01** — Migrations `0058` (Organograma & Liderança Compartilhada) e `0059` (Avaliação 360º com Sigilo RLS/RBAC)
+- [ ] **V12-01** — Migrations `0059` (Organograma & Liderança Compartilhada) e `0060` (Avaliação 360º com Sigilo RLS/RBAC)
 - [ ] **V12-02** — APIs Fastify DHO (`/api/v1/dho/*`) e Portal do Líder (`/api/v1/leader/*`) com cálculo de 9-Box, Radar e Banco de Horas da Equipe
 - [ ] **V12-03** — Menu `DHO` e Tela Interativa de Organograma Vivo (Multi-Líder, Co-Liderança e Exportação PNG/PDF)
 - [ ] **V12-04** — Telas de Banco de Perguntas e Gestão de Ciclos 360º (Geração Automática via Organograma + Adesão em Tempo Real)

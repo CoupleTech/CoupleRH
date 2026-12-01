@@ -18095,6 +18095,11 @@ ALTER TABLE public.contracts
 - **`public.audit_logs_view` e `public.audit_logs`**: Views seguras sobre `audit.logs` com isolamento estrito por `tenant_id = public.current_app_tenant_id()`, expondo as colunas esperadas pelo `LogViewer.tsx` (`timestamp`, `action`, `entity_type`, `entity_id`, `actor_id`, `reason`, `engine_version`, `old_data`, `new_data`, `changed_fields`). Concessões `USAGE` no schema `audit` e `SELECT` para `couplerh_app`.
 - **`public.permissions`**: Adicionada coluna `module TEXT` com backfill a partir de `category` e trigger bidirecional `trg_sync_permissions_module` para compatibilidade com a ordenação `module, name` na tela de Perfis & Permissões (RBAC). Grants explícitos confirmados para `roles`, `permissions` e `role_permissions`.
 
+### Migration `0058_tenant_users_profiles_rpc_and_view.sql` — FASE V11 (BUG-33: Perfis de Usuários e Listagem RBAC)
+- **`public.user_profiles`**: View segura sobre `public.users` filtrada estritamente pelo tenant autenticado (`public.current_app_tenant_id()`), expondo apenas metadados não sensíveis (`id`, `full_name`, `email`, `phone`, `is_active`, `created_at`, `updated_at`) sem exposição de `password_hash` ou `cpf`.
+- **`public.list_tenant_users_with_profiles()`**: Função RPC `SECURITY DEFINER` retornando `JSONB` (array de usuários do tenant enriquecidos com perfil `roles` e vínculo `workers`) isolada estritamente por `public.current_app_tenant_id()`.
+- Concessões de `SELECT` na view, `EXECUTE` na função e CRUD em `tenant_user_scopes` para a role `couplerh_app`.
+
 
 
 

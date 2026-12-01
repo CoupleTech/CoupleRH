@@ -1555,6 +1555,9 @@ A plataforma deve gerenciar vínculos trabalhistas, documentos, jornadas, folha 
      - **Remessa Bancária CNAB 240 (`AccountingHub.tsx` + `PayrollObligationsModal.tsx`)**: Download automático imediato do arquivo `.rem` no navegador do usuário do RH ao gerar a remessa, além de botão dedicado *"Baixar Arquivo (.rem)"* no card da Última Remessa.
      - **Download dos Modelos CSV (`apps/api/Dockerfile`)**: Inclusão da pasta `docs/modelos-importacao-rh` na imagem de produção Docker (`couplerh-api:2.0.0`), eliminando o erro `404 Not Found` no download dos 6 modelos e do guia do RH.
      - **Redesign Visual de `/implantacao` (`DataImport.tsx`)**: Refatoração integral seguindo estritamente `ui-design-system`, `dashboard-layout` e `responsive-design`, removendo classes `dark:*` conflitantes que ocultavam o cabeçalho e deixavam cards escuros em layout claro, ajustando o layout dos botões de download sem estouro de texto, substituindo `alert`/`confirm` por `toast`/`confirmDialog` e encapsulando o modal do Guia em `createPortal`.
+  11. **Estabilização de Perfis de Usuários e Listagem RBAC (BUG-33)**:
+     - Migration `0058_tenant_users_profiles_rpc_and_view.sql` criando a view segura `public.user_profiles` (isolada por tenant, sem `password_hash`) e a RPC `public.list_tenant_users_with_profiles()` retornando `JSONB` enriquecido.
+     - Liberação no `dataBridgeRoutes.ts` de `user_profiles`, `tenant_user_scopes`, relação `roles` e RPC `list_tenant_users_with_profiles`.
 
 - **Status de Homologação**:
   - Compilação total do Monorepo (`npm run build`): **100% de sucesso (0 erros)**.
