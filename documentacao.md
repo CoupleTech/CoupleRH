@@ -1547,6 +1547,14 @@ A plataforma deve gerenciar vínculos trabalhistas, documentos, jornadas, folha 
      - Criação da tabela canônica `public.worker_personal_documents` com RLS e isolamento multitenant para documentos enviados pelos colaboradores.
      - Criação da tabela canônica `public.document_templates` com RLS, isolamento multitenant e seed de 4 modelos padrão de contratos, políticas e acordos.
      - Funções RPC `update_worker_document_status` e `get_worker_personal_documents` criadas e liberadas no Fastify Data Bridge.
+  10. **Correção Integrada de SST, Auditoria, RBAC, MFA, CNAB 240, Modelos CSV e Redesign de `/implantacao` (BUG-32)**:
+     - **SST (`sst_health_exams`)**: Migration `0057_sst_audit_view_and_rbac_compat.sql` criando a tabela canônica com RLS e vínculo automático a `contracts`.
+     - **Trilha de Auditoria (`audit_logs_view`)**: Criação das views seguras `public.audit_logs_view` e `public.audit_logs` sobre `audit.logs` com isolamento estrito por `tenant_id`.
+     - **RBAC (`roles`, `permissions`, `role_permissions`)**: Liberação controlada em `ALLOWED_TABLES` do `dataBridgeRoutes.ts`, adição de `permissions.module` com sincronização via trigger, relação embutida `permissions` e suporte a ordenação multi-coluna (`module, name:asc`).
+     - **MFA (`apiClient.ts` + `authRoutes.ts`)**: Implementação completa de `supabase.auth.mfa.getAuthenticatorAssuranceLevel()` e normalização de `listFactors`, `enroll`, `challenge`, `verify` e `unenroll` contra os endpoints nativos Fastify `/api/v1/auth/mfa/*`, com retorno do campo `aal` da sessão.
+     - **Remessa Bancária CNAB 240 (`AccountingHub.tsx` + `PayrollObligationsModal.tsx`)**: Download automático imediato do arquivo `.rem` no navegador do usuário do RH ao gerar a remessa, além de botão dedicado *"Baixar Arquivo (.rem)"* no card da Última Remessa.
+     - **Download dos Modelos CSV (`apps/api/Dockerfile`)**: Inclusão da pasta `docs/modelos-importacao-rh` na imagem de produção Docker (`couplerh-api:2.0.0`), eliminando o erro `404 Not Found` no download dos 6 modelos e do guia do RH.
+     - **Redesign Visual de `/implantacao` (`DataImport.tsx`)**: Refatoração integral seguindo estritamente `ui-design-system`, `dashboard-layout` e `responsive-design`, removendo classes `dark:*` conflitantes que ocultavam o cabeçalho e deixavam cards escuros em layout claro, ajustando o layout dos botões de download sem estouro de texto, substituindo `alert`/`confirm` por `toast`/`confirmDialog` e encapsulando o modal do Guia em `createPortal`.
 
 - **Status de Homologação**:
   - Compilação total do Monorepo (`npm run build`): **100% de sucesso (0 erros)**.

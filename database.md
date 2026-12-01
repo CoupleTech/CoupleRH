@@ -18090,6 +18090,11 @@ ALTER TABLE public.contracts
 - **`public.document_templates`**: Tabela canônica de modelos contratuais e políticas (`id UUID PRIMARY KEY`, `tenant_id`, `company_id`, `title`, `category`, `version`, `content`, `variables`, `is_active`, `deleted_at`, `created_at`, `updated_at`). Índices, RLS `ENABLE` + `FORCE`, isolamento multitenant `document_templates_isolation_policy`, seed inicial com 4 modelos padrão e concessões à role `couplerh_app`.
 - **Funções RPC**: `update_worker_document_status(UUID, TEXT, TEXT)` e `get_worker_personal_documents(UUID)` criadas e autorizadas para `couplerh_app`.
 
+### Migration `0057_sst_audit_view_and_rbac_compat.sql` — FASE V11 (BUG-32: SST, Trilha de Auditoria e RBAC)
+- **`public.sst_health_exams`**: Tabela canônica de exames ocupacionais ASO / eSocial S-2220 (`id UUID PRIMARY KEY`, `tenant_id`, `company_id`, `contract_id`, `worker_id`, `exam_type`, `exam_date`, `next_exam_date`, `doctor_name`, `doctor_crm`, `doctor_uf`, `result`, `observations`, `file_url`, `esocial_event_id`, `status`, `created_at`, `updated_at`). Trigger `trg_sync_sst_health_exams` para preenchimento automático de `worker_id` e `company_id` via `contracts`, índices compostos, RLS `ENABLE` + `FORCE`, política `sst_health_exams_isolation_policy` e concessões para `couplerh_app`.
+- **`public.audit_logs_view` e `public.audit_logs`**: Views seguras sobre `audit.logs` com isolamento estrito por `tenant_id = public.current_app_tenant_id()`, expondo as colunas esperadas pelo `LogViewer.tsx` (`timestamp`, `action`, `entity_type`, `entity_id`, `actor_id`, `reason`, `engine_version`, `old_data`, `new_data`, `changed_fields`). Concessões `USAGE` no schema `audit` e `SELECT` para `couplerh_app`.
+- **`public.permissions`**: Adicionada coluna `module TEXT` com backfill a partir de `category` e trigger bidirecional `trg_sync_permissions_module` para compatibilidade com a ordenação `module, name` na tela de Perfis & Permissões (RBAC). Grants explícitos confirmados para `roles`, `permissions` e `role_permissions`.
+
 
 
 
