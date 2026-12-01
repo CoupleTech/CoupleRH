@@ -1559,4 +1559,15 @@ A plataforma deve gerenciar vínculos trabalhistas, documentos, jornadas, folha 
 - **Status de Homologação**:
   - Compilação total do Monorepo (`npm run build`): **100% de sucesso (0 erros)**.
   - Testes do Core da Folha (`@couplerh/payroll-core`): **29 arquivos de teste / 127 testes aprovados (100% GREEN)**.
-  - Todos os arquivos e rotas validados localmente; ambiente pronto para sincronização com a VPS quando autorizado pelo usuário.
+  - Todos os arquivos e rotas validados localmente e implantados na VPS Oracle (`137.131.151.125:8082`).
+
+---
+
+### 47. FASE V12 (PLANEJAMENTO): DHO (Desenvolvimento Humano & Organizacional), Organograma Vivo com Liderança Compartilhada, Avaliação 360º Executiva e Super-App PWA
+
+- **Status:** Planejada e registrada em `fase.md` em 30/11/2026 (aguardando autorização do usuário para início da execução sequencial `V12-01` → `V12-07`).
+- **Decisões Arquiteturais Principais:**
+  1. **Organograma Vivo Multi-Líder (`org_units`, `org_unit_leaders`, `org_unit_members`)**: Suporte nativo a **Liderança Compartilhada (2 ou mais líderes por área)**, alocação matricial e liderança interina com vigência (`valid_from`/`valid_until`), governando automaticamente permissões de visualização de equipe (Banco de Horas, Ponto e Férias) e roteamento de aprovações (`ANY_LEADER` ou `ALL_LEADERS`).
+  2. **Avaliação 360º Guiada pelo Organograma com Sigilo Blindado**: Geração automática de matriz (`SELF`, `LEADER_TO_SUBORDINATE`, `SUBORDINATE_TO_LEADER`, `PEER`) contemplando co-liderança, protegida por RLS no PostgreSQL + permissão RBAC exclusiva `view_dho_results` (somente Gerente de RH/DHO visualiza resultados consolidados, Matriz 9-Box, Radar 360º / Blind Spots, Mapa de Calor por Área e Relatório Executivo em PDF/Apresentação).
+  3. **Menu Dedicado `DHO` (`/dho`)**: Separado do DP/Folha, abrigando Organograma, Ciclos 360º, Banco de Perguntas, Resultados Executivos e Clima/PDI.
+  4. **Evolução do PWA `/portal` para Super-App (Colaborador + Modo Líder)**: Alternância automática de interface para líderes visualizarem Banco de Horas da equipe, aprovarem férias (com mapa de conflito de datas no time) e ajustes de ponto, além de experiência mobile completa para responder Avaliações 360º, simular férias CLT, Pulse de Clima, PDI, Kudos e notificações Push.

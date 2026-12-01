@@ -1033,3 +1033,150 @@ graph TD
 - [x] **V11-13** — Estabilização de Períodos Aquisitivos e Solicitações de Férias (BUG-30)
 - [x] **V11-14** — Estabilização do Módulo de Documentos, Assinaturas e Templates (BUG-31)
 - [x] **V11-15** — Correção Integrada de SST, Auditoria, RBAC, MFA, CNAB 240, Modelos CSV e Redesign de `/implantacao` (BUG-32)
+
+---
+
+## FASE V12 — DHO (Desenvolvimento Humano & Organizacional), Organograma Vivo com Liderança Compartilhada, Avaliação 360º Executiva e Super-App PWA (Colaborador & Líder)
+
+**Status:** 📋 PLANEJADA / AGUARDANDO APROVAÇÃO PARA INÍCIO  
+**Objetivo Estratégico:** Elevar o **coupleRH Enterprise** do patamar de ERP de DP/Folha para uma suíte completa de **Gente, Gestão e DHO** (padrão Gupy / Qulture.Rocks / Senior / TOTVS), utilizando um **Organograma Vivo com suporte a Liderança Compartilhada (Multi-Líder)** como espinha dorsal inteligente para:
+1. **Workflows Automáticos de Gestão** (solicitação de férias pelo PWA do colaborador com aprovação pelo(s) líder(es) e visibilidade em tempo real de Banco de Horas e Ponto da equipe).
+2. **Avaliação 360º de Alta Confidencialidade** (ciclos automáticos gerados a partir do Organograma, banco de perguntas customizável, sigilo blindado server-side exclusivo para o Gerente de RH e relatórios executivos de alto impacto para apresentação à Diretoria).
+3. **Super-App PWA do Colaborador & Líder (`/portal`)** muito mais rico, engajador e completo no celular.
+
+---
+
+### 1. Novo Menu Dedicado: `DHO` (`/dho`)
+
+Novo item de primeiro nível no menu lateral (`DashboardLayout.tsx`), estruturado em abas integradas (`?tab=...`) seguindo rigorosamente `ui-design-system`, `dashboard-layout` e `responsive-design`:
+
+| Aba (`?tab=`) | Nome | Público Autorizado | Propósito |
+| :--- | :--- | :--- | :--- |
+| `organograma` | **Organograma Vivo** | RH / DHO / Gestores (leitura) | Construção visual da estrutura, vinculação de pessoas, **Liderança Compartilhada (2+ líderes)** e liderança interina |
+| `ciclos` | **Ciclos 360º** | RH / DHO (`manage_dho`) | Criação, abertura, acompanhamento de adesão em tempo real, lembretes e encerramento de ciclos |
+| `perguntas` | **Banco de Perguntas** | RH / DHO (`manage_dho`) | Gestão de pilares, competências, escalas (1–5, estrelas, texto aberto) e modelos reutilizáveis |
+| `resultados` | **Resultados & Relatórios** | **EXCLUSIVO Gerente de RH (`view_dho_results`)** | Matriz 9-Box, Radar 360º (Blind Spots), Mapa de Calor por Área e Exportação Executiva (PDF / Modo Apresentação) |
+| `clima-pdi` | **Clima & PDI** *(Diferencial)* | RH / DHO | Termômetro semanal de clima (Pulse anônimo), PDI (Plano de Desenvolvimento) e Mural de Reconhecimento (Kudos) |
+
+---
+
+### 2. Arquitetura de Banco de Dados (Migrations Planejadas: `0058` e `0059`)
+
+#### 2.1 Organograma Vivo & Liderança Compartilhada (`0058_dho_org_chart_and_shared_leadership.sql`)
+- **`public.org_units`** (Unidades/Times/Áreas do Organograma):
+  - `id UUID PK`, `tenant_id UUID`, `company_id UUID`, `parent_unit_id UUID REFERENCES org_units(id)` (árvore hierárquica recursiva), `department_id UUID`, `cost_center_id UUID`, `name TEXT`, `code VARCHAR(50)`, `unit_type VARCHAR(30)` (`COMPANY`, `BOARD`, `DIRECTORATE`, `MANAGEMENT`, `AREA`, `SQUAD`, `TEAM`), `approval_policy VARCHAR(20) DEFAULT 'ANY_LEADER'` (`ANY_LEADER` — qualquer co-líder aprova, ou `ALL_LEADERS` — aprovação conjunta), `color_hex VARCHAR(20)`, `sort_order INT`, `is_active BOOLEAN`, `created_at`, `updated_at`.
+- **`public.org_unit_leaders`** (Suporte nativo a **Liderança Compartilhada / Co-Liderança / Interino**):
+  - `id UUID PK`, `tenant_id UUID`, `org_unit_id UUID REFERENCES org_units(id)`, `worker_id UUID REFERENCES workers(id)`, `leadership_type VARCHAR(20) DEFAULT 'PRIMARY'` (`PRIMARY`, `CO_LEADER`, `INTERIM`), `can_approve_vacations BOOLEAN DEFAULT true`, `can_approve_time_adjustments BOOLEAN DEFAULT true`, `can_view_time_bank BOOLEAN DEFAULT true`, `valid_from DATE`, `valid_until DATE` (suporte a líder interino durante férias do titular!), `created_at`.
+  - Constraint `UNIQUE (org_unit_id, worker_id)` permitindo **N líderes por mesma área** e **1 líder liderando múltiplas áreas**.
+- **`public.org_unit_members`** (Vínculo de Colaboradores às Unidades):
+  - `id UUID PK`, `tenant_id UUID`, `org_unit_id UUID REFERENCES org_units(id)`, `worker_id UUID REFERENCES workers(id)`, `contract_id UUID REFERENCES contracts(id)`, `is_primary_unit BOOLEAN DEFAULT true` (suporte a alocação matricial), `role_label TEXT`, `joined_at DATE`, `created_at`.
+- **Funções SQL Server-Side (Segurança & Performance):**
+  - `public.get_leader_team_worker_ids(p_leader_worker_id UUID, p_include_indirect BOOLEAN DEFAULT FALSE)`: CTE recursiva que retorna todos os liderados de um líder considerando **liderança compartilhada**, **co-liderança** e **vigência de liderança interina** (`valid_from` / `valid_until`).
+  - `public.get_worker_leaders(p_worker_id UUID)`: retorna todos os líderes ativos de um colaborador (usado para roteamento de férias, ponto e matriz da Avaliação 360º).
+- **RLS `ENABLE` + `FORCE ROW LEVEL SECURITY`** em todas as tabelas com isolamento por `tenant_id = current_app_tenant_id()`.
+
+#### 2.2 Motor de Avaliação 360º com Sigilo Blindado (`0059_dho_evaluation_360_engine.sql`)
+- **`public.dho_question_bank`** (Banco de Competências & Perguntas):
+  - `id UUID PK`, `tenant_id UUID`, `pillar VARCHAR(30)` (`PERFORMANCE`, `POTENTIAL`, `CULTURE`, `LEADERSHIP`, `TECHNICAL`), `category TEXT`, `question_text TEXT`, `helper_text TEXT`, `answer_type VARCHAR(20)` (`SCALE_1_5`, `SCALE_1_10`, `OPEN_TEXT`, `YES_NO`), `target_audience VARCHAR(20)` (`ALL`, `LEADERS_ONLY`, `NON_LEADERS`), `weight NUMERIC(5,2) DEFAULT 1.0`, `is_required BOOLEAN DEFAULT true`, `is_active BOOLEAN DEFAULT true`, `created_at`.
+- **`public.dho_evaluation_cycles`** (Ciclos de Avaliação):
+  - `id UUID PK`, `tenant_id UUID`, `company_id UUID`, `title TEXT`, `description TEXT`, `cycle_type VARCHAR(10)` (`90`, `180`, `360`), `start_date DATE`, `end_date DATE`, `weight_self NUMERIC(5,2) DEFAULT 15`, `weight_leader NUMERIC(5,2) DEFAULT 45`, `weight_subordinate NUMERIC(5,2) DEFAULT 25`, `weight_peer NUMERIC(5,2) DEFAULT 15`, `min_responses_anonymity INT DEFAULT 2`, `allow_peer_evaluation BOOLEAN DEFAULT true`, `status VARCHAR(20)` (`DRAFT`, `OPEN`, `CALIBRATION`, `CLOSED`, `ARCHIVED`), `created_by UUID`, `created_at`, `updated_at`.
+- **`public.dho_cycle_questions`** (Snapshot imutável das perguntas vinculadas ao ciclo):
+  - `id UUID PK`, `tenant_id UUID`, `cycle_id UUID REFERENCES dho_evaluation_cycles(id)`, `question_id UUID REFERENCES dho_question_bank(id)`, `question_text_snapshot TEXT`, `pillar VARCHAR(30)`, `answer_type VARCHAR(20)`, `target_relationship VARCHAR(30)` (`ALL`, `SELF`, `LEADER_TO_SUBORDINATE`, `SUBORDINATE_TO_LEADER`, `PEER`), `weight NUMERIC(5,2)`, `sort_order INT`.
+- **`public.dho_evaluation_assignments`** (Matriz Automática gerada pelo Organograma):
+  - `id UUID PK`, `tenant_id UUID`, `cycle_id UUID`, `evaluator_worker_id UUID REFERENCES workers(id)`, `evaluated_worker_id UUID REFERENCES workers(id)`, `relationship_type VARCHAR(30)` (`SELF`, `LEADER_TO_SUBORDINATE`, `SUBORDINATE_TO_LEADER`, `PEER`), `org_unit_id UUID`, `status VARCHAR(20)` (`PENDING`, `IN_PROGRESS`, `SUBMITTED`, `EXEMPT`), `started_at TIMESTAMPTZ`, `submitted_at TIMESTAMPTZ`.
+  - Garante que em áreas com **2 ou mais líderes (Liderança Compartilhada)**:
+    - Todos os líderes avaliam cada liderado (`LEADER_TO_SUBORDINATE`);
+    - Cada liderado avalia todos os seus líderes (`SUBORDINATE_TO_LEADER`);
+    - Opcionalmente, co-líderes se avaliam como pares (`PEER`).
+- **`public.dho_evaluation_answers`** (Respostas Confidenciais):
+  - `id UUID PK`, `tenant_id UUID`, `assignment_id UUID REFERENCES dho_evaluation_assignments(id)`, `cycle_question_id UUID REFERENCES dho_cycle_questions(id)`, `score_value NUMERIC(5,2)`, `text_answer TEXT`, `created_at`, `updated_at`.
+- **Segurança & Confidencialidade Absoluta (Regra Inegociável):**
+  - **RLS + RBAC Server-Side:**
+    - Permissão dedicada `view_dho_results` (atribuída exclusivamente ao **Gerente de RH / DHO** e `system_admin`).
+    - Usuários comuns e líderes **NUNCA** têm permissão de `SELECT` em respostas de outros avaliadores ou médias consolidadas de ciclos — a API Fastify bloqueia qualquer rota `/api/v1/dho/cycles/:id/results` sem `view_dho_results` (HTTP 403), e o banco reforça via RLS que `evaluator_worker_id = current_app_worker_id()` OR `has_permission(tenant_id, 'view_dho_results')`.
+    - Comentários abertos exibidos ao RH com identificação opcional ou agrupados por relação (`Líder`, `Liderados`, `Pares`) para apresentações seguras à diretoria.
+
+---
+
+### 3. Escopo Técnico Detalhado da Fase V12 (Etapas Sequenciais)
+
+#### `V12-01` — Banco de Dados DHO: Organograma, Liderança Compartilhada & Motor 360º
+- Criar e aplicar Migrations `0058` e `0059`, seeds iniciais do Banco de Perguntas (20+ perguntas corporativas prontas de Desempenho, Potencial, Liderança e Cultura) e novas permissões RBAC (`manage_dho`, `view_dho_results`, `approve_team_vacations`, `view_team_time_bank`).
+
+#### `V12-02` — API Backend DHO & Workflows Baseados no Organograma (`/api/v1/dho/*` e `/api/v1/leader/*`)
+- **Rotas de Organograma (`dhoOrgRoutes.ts`):**
+  - CRUD de unidades (`org_units`), vinculação/desvinculação de colaboradores (`org_unit_members`) e gestão de líderes/co-líderes/interinos (`org_unit_leaders`).
+  - Endpoint `GET /api/v1/dho/org-chart/tree` retornando árvore completa enriquecida com foto/iniciais, cargo, departamento, badges de liderança compartilhada e headcount acumulado.
+- **Rotas de Visão do Líder (`leaderPortalRoutes.ts`):**
+  - `GET /api/v1/leader/me/scope`: retorna se o usuário logado é líder/co-líder, suas áreas e sua equipe (usando `get_leader_team_worker_ids`).
+  - `GET /api/v1/leader/team/time-bank`: retorna saldo real de banco de horas de **cada colaborador** sob sua liderança (créditos, débitos, saldo líquido em HH:MM, data de vencimento do acordo e alertas de estouro).
+  - `GET /api/v1/leader/team/vacations` + `POST /api/v1/leader/team/vacations/:id/decide`: lista pedidos de férias da equipe com **mapa de conflito de datas no time** e permite aprovar/reprovar com observação (respeitando `ANY_LEADER` vs `ALL_LEADERS`).
+  - `GET /api/v1/leader/team/time-adjustments` + aprovação rápida de ajustes/abonos de ponto.
+- **Rotas de Avaliação 360º (`dhoEvaluationRoutes.ts`):**
+  - CRUD de Banco de Perguntas e Ciclos.
+  - `POST /api/v1/dho/cycles/:id/generate-matrix`: lê o Organograma Vivo e gera automaticamente todas as atribuições (`SELF`, `LEADER_TO_SUBORDINATE`, `SUBORDINATE_TO_LEADER`, `PEER`) com suporte a liderança compartilhada, permitindo prévia e ajustes manuais antes de abrir o ciclo.
+  - `GET /api/v1/dho/my-evaluations` e `POST /api/v1/dho/assignments/:id/submit`: rotas exclusivas do avaliador autenticado para responder suas avaliações pendentes (com salvamento automático de rascunho).
+  - `GET /api/v1/dho/cycles/:id/analytics` (**protegido por `view_dho_results`**): calcula médias ponderadas, **Matriz 9-Box (Desempenho × Potencial)**, **Radar de Competências por Perspectiva (Auto vs. Líder vs. Liderados vs. Pares)**, **Blind Spots (lacunas de percepção)**, **Mapa de Calor por Área** e dados estruturados para exportação de relatório executivo!
+
+#### `V12-03` — Interface Web DHO: Organograma Visual Interativo (`/dho?tab=organograma`)
+- Árvore organizacional visual interativa com:
+  - Controles de Zoom (+/- / Ajustar à tela), busca instantânea de colaborador/área com destaque no caminho hierárquico e alternância entre visualização **Árvore Visual** e **Lista Estruturada**.
+  - Cards por unidade exibindo claramente **Liderança Compartilhada** (ex.: 2 líderes lado a lado com selo *"Co-Liderança"* ou *"Interino"*), contagem de membros e política de aprovação.
+  - Painel lateral (Drawer) para o RH criar subáreas, adicionar/remover líderes e vincular colaboradores com busca rápida (sem sair da tela).
+  - Botão **"Exportar Organograma (PDF / PNG)"** de alta qualidade.
+
+#### `V12-04` — Interface Web DHO: Gestão de Ciclos 360º & Banco de Perguntas (`/dho?tab=ciclos` & `?tab=perguntas`)
+- Assistente de criação de ciclo em 4 etapas claras (Configuração & Pesos → Seleção de Perguntas → Revisão da Matriz gerada pelo Organograma → Lançamento com notificações).
+- Painel de **Acompanhamento de Adesão em Tempo Real**: barra de progresso global e por unidade do organograma, lista de pendências com botão de disparo de lembrete (sem jamais expor respostas).
+- Biblioteca de perguntas com filtros por pilar, tipo de resposta e público-alvo.
+
+#### `V12-05` — Interface Web DHO: Central de Resultados & Relatórios Executivos (`/dho?tab=resultados` — Exclusivo Gerente de RH)
+- **Painel Executivo de Apresentação** desenhado para reuniões de Diretoria:
+  1. **KPIs do Ciclo**: Taxa de Adesão, Média Geral da Empresa, Índice de Liderança, Total de Avaliações Concluídas.
+  2. **Matriz 9-Box Interativa (3×3)**: eixo X (Desempenho/Entrega) × eixo Y (Potencial/Cultura), com distribuição de colaboradores por quadrante, clique para detalhamento e filtros por empresa/área do organograma.
+  3. **Gráfico Radar (Aranha) 360º**: compara curvas de **Autoavaliação**, **Líderes**, **Liderados** e **Pares** por pilar/competência, destacando automaticamente **Pontos Fortes** e **Blind Spots (Autoavaliação muito divergente da percepção da equipe)**.
+  4. **Mapa de Calor por Área / Unidade do Organograma**: identifica quais times performam melhor e quais precisam de apoio de DHO/treinamento.
+  5. **Modo Apresentação (Fullscreen Slides) & Exportação Executiva PDF / CSV**: gera um documento executivo limpo, diagramado com gráficos e tabelas, pronto para apresentar à Diretoria sem retrabalho no PowerPoint!
+
+#### `V12-06` — Super-App PWA do Colaborador & Modo Líder (`/portal`)
+- Evolução completa do Portal PWA para experiência de aplicativo mobile nativo:
+  - **Bottom Navigation Bar** no celular + alternador automático **"Meu Espaço"** ⇄ **"Minha Equipe (Líder)"** (visível automaticamente para qualquer pessoa configurada como líder, co-líder ou interino no Organograma!).
+  - **Fluxo Mobile de Solicitação de Férias (Colaborador):**
+    - Visualização clara do saldo do período aquisitivo, data limite concessiva e **Simulador CLT inteligente** (valida fracionamento 14+5+5, proíbe início nos 2 dias anteriores a feriado/DSR, permite solicitar abono pecuniário e adiantamento de 13º) + linha do tempo de status (*Solicitado → Aprovado pelo Líder → Programado pelo DP*).
+  - **Experiência Mobile de Avaliação 360º (Colaborador & Líder):**
+    - Cards limpos com barra de progresso, avaliação por estrelas/escala tátil 1–5, campo de feedback construtivo, salvamento automático de rascunho e selo explícito de confidencialidade (*"Suas respostas são confidenciais e acessíveis exclusivamente à Gerência de RH"*).
+  - **Painel Mobile do Líder / Co-Líder ("Minha Equipe"):**
+    - **Card de Banco de Horas da Equipe**: lista todos os liderados com saldo atualizado (`+14h 20m` em verde / `-03h 10m` em vermelho), filtro por saldo crítico/vencimento próximo e detalhe do extrato.
+    - **Central de Aprovações em 1 Toque**: solicitações de férias (com **Calendário de Cobertura / Alerta de Conflito** mostrando se outro integrante da mesma equipe já estará de férias nas mesmas datas!) e ajustes de ponto.
+    - **Radar Diário da Equipe**: quem está em expediente, em férias, afastado ou com pendência de batida hoje.
+
+#### `V12-07` — Diferenciais Estratégicos Sugeridos (Engajamento & Retenção no Super-App)
+Sugestões adicionais de altíssimo valor percebido integradas ao DHO e ao PWA:
+1. **Termômetro de Clima Semanal (Pulse Check de 1 clique no PWA):** 1 pergunta rápida por semana (*"Como foi sua semana de trabalho?"* 1–5 + comentário opcional 100% anônimo), alimentando um gráfico de tendência de clima por unidade do organograma no painel DHO.
+2. **PDI (Plano de Desenvolvimento Individual) & Histórico de 1:1:** após o encerramento de um ciclo 360º, o RH/Líder pode criar metas práticas de desenvolvimento (cursos, mentorias, entregas) com acompanhamento de progresso pelo colaborador no app.
+3. **Mural de Reconhecimento (Kudos / Valores):** colaboradores podem enviar reconhecimentos positivos vinculados aos valores da empresa, fortalecendo cultura e visibilidade no DHO.
+4. **Liderança Interina Automática:** vinculada ao módulo de férias/afastamentos — quando um líder entra de férias, o RH define o substituto no organograma com data de início e fim, garantindo que nenhuma aprovação de férias ou ponto fique travada.
+5. **Crachá Digital Corporativo, Linha do Tempo de Carreira & Compartilhamento de Holerite:** no PWA, o colaborador acessa sua linha do tempo na empresa (admissão, promoções, reajustes, treinamentos), carteira digital com QR Code e botão nativo para compartilhar/baixar holerite e informe de rendimentos em PDF.
+6. **Notificações Push (Web Push API) & Alertas Inteligentes:** lembretes no celular para ciclos 360º abertos, resposta de aprovação de férias, vencimento próximo de banco de horas e documentos aguardando assinatura digital.
+
+---
+
+### 4. Checklist de Execução da Fase V12 (Pipeline Sequencial)
+
+```
+[V12-01: Migrations 0058/0059 & RBAC] ➔ [V12-02: APIs DHO, Organograma & Líder]
+                  ⬇
+[V12-03: Organograma Visual Interativo] ➔ [V12-04: Ciclos 360º & Perguntas]
+                  ⬇
+[V12-05: Resultados 9-Box / Radar / PDF] ➔ [V12-06: Super-App PWA (Colab + Líder)]
+                  ⬇
+[V12-07: Pulse Clima, PDI, Kudos & Push] ➔ [Homologação, Testes & Deploy VPS]
+```
+
+- [ ] **V12-01** — Migrations `0058` (Organograma & Liderança Compartilhada) e `0059` (Avaliação 360º com Sigilo RLS/RBAC)
+- [ ] **V12-02** — APIs Fastify DHO (`/api/v1/dho/*`) e Portal do Líder (`/api/v1/leader/*`) com cálculo de 9-Box, Radar e Banco de Horas da Equipe
+- [ ] **V12-03** — Menu `DHO` e Tela Interativa de Organograma Vivo (Multi-Líder, Co-Liderança e Exportação PNG/PDF)
+- [ ] **V12-04** — Telas de Banco de Perguntas e Gestão de Ciclos 360º (Geração Automática via Organograma + Adesão em Tempo Real)
+- [ ] **V12-05** — Central Executiva de Resultados 360º (Exclusiva Gerente de RH: 9-Box, Radar/Blind Spots, Mapa de Calor e Exportação Executiva)
+- [ ] **V12-06** — Super-App PWA do Colaborador & Líder (Férias com Simulador CLT, Aprovação com Alerta de Conflito, Banco de Horas da Equipe e Resposta 360º Mobile)
+- [ ] **V12-07** — Diferenciais de Engajamento (Pulse de Clima, PDI/1:1, Kudos, Liderança Interina, Crachá Digital & Push Notifications)
