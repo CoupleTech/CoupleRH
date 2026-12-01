@@ -1037,6 +1037,93 @@ graph TD
 
 ---
 
+## FASE V11.5 — Saneamento Final, Polimento Visual & Estabilização Pré-V12 (Execução Item por Item)
+
+**Status:** 📋 PENDENTE — **PRÉ-REQUISITO BLOQUEANTE ANTES DA FASE V12**  
+**Regra de Execução:** Resolver **um item de cada vez**, validando em produção (VPS Oracle) cada entrega antes de avançar para a próxima.
+
+### Backlog Detalhado (Ordem de Execução)
+
+#### `V11.5-01` — Alertas & Observabilidade: Erro 403 em `system_operational_alerts` + Redesign Visual (Print 1)
+- **Erro reportado:**
+  - `GET /api/v1/data/system_operational_alerts?select=*&order=created_at:desc&tenant_id=...&resolved=false` retornando `403 (Forbidden)` (*"Acesso à tabela 'system_operational_alerts' não permitido pela política de segurança"*).
+- **Problema Visual (Print 1):**
+  - Em **Configurações Globais → Alertas & Observabilidade**, o componente aplica tema escuro (`bg-slate-900` / `dark:*`) em cima do layout claro do sistema: o título *"Monitoramento Operacional & Alertas de Incidentes"* está branco sobre fundo branco (invisível) e os 4 KPIs, barra de filtros e card *"Nenhum alerta pendente"* estão em fundo escuro destoando do restante do sistema.
+- **Ações Técnicas:**
+  1. Verificar colunas, RLS e grants de `public.system_operational_alerts` no PostgreSQL da VPS (garantindo compatibilidade com o filtro `resolved=false`).
+  2. Liberar `'system_operational_alerts'` em `ALLOWED_TABLES` no `dataBridgeRoutes.ts`.
+  3. Refatorar o componente de Alertas & Observabilidade seguindo `ui-design-system` (tema claro corporativo `bg-white`/`bg-slate-50`, `text-slate-900`, bordas `border-slate-200`, zero classes `dark:*` conflitantes).
+
+#### `V11.5-02` — Sessões Ativas: Validar e Corrigir `GET /api/v1/auth/sessions?all=true` (Erro 500)
+- **Erro reportado:**
+  - `GET /api/v1/auth/sessions?all=true` retornando `500 (Internal Server Error)` com `relation "public.user_profiles" does not exist`.
+- **Ações Técnicas:**
+  1. Auditar a query SQL da rota `GET /api/v1/auth/sessions` em `apps/api/src/modules/auth/authRoutes.ts` para verificar todas as colunas consultadas em `public.user_profiles` (criada na Migration 0058) ou trocar para `JOIN public.users` diretamente com projeção segura.
+  2. Testar ao vivo na VPS (`GET /api/v1/auth/sessions?all=true`) garantindo retorno HTTP 200 e listagem correta na aba **Sessões Ativas** de Configurações.
+
+#### `V11.5-03` — Gestão de Usuários: Substituir "Convidar Usuário" por "Criar Usuário" com E-mail e Senha (Print 2)
+- **Requisito de Negócio (Print 2):**
+  - O sistema **não possui serviço de envio de e-mail**, portanto o fluxo de *"Convidar Usuário"* não faz sentido operacional.
+- **Ações Técnicas:**
+  1. Em `RolesAndProfilesTab.tsx`, alterar o botão **"+ Convidar Usuário"** para **"+ Criar Usuário"** (ou **"+ Novo Usuário"**).
+  2. Substituir o modal de convite por um modal de **Criação Direta de Usuário** com:
+     - Nome Completo, E-mail, **Senha Inicial** (com botão *"Gerar Senha Forte"* + botão *"Copiar Credenciais"* para enviar ao usuário via WhatsApp/Teams), opção *"Exigir troca de senha no próximo login"*, Perfil (Role), Empresas Autorizadas e Colaborador Vinculado (opcional).
+  3. Garantir/ajustar o endpoint backend (`POST /api/v1/users` ou `/api/v1/auth/users`) para criar o registro diretamente em `public.users` (hash Argon2id), `public.tenant_users` e `public.tenant_user_scopes` sem depender de SMTP.
+
+#### `V11.5-04` — Folha de Pagamento: Corrigir `DELETE` sem Body no `apiClient.ts` (400) e Investigar `POST /api/v1/payroll/periods` (502)
+- **Erros reportados:**
+  - `DELETE /api/v1/data/payroll_periods` ➔ `400 (Bad Request)`: `"Body cannot be empty when content-type is set to 'application/json'"`.
+  - `POST /api/v1/payroll/periods` ➔ `502 (Bad Gateway)`.
+- **Ações Técnicas:**
+  1. **Correção global no `apps/web/src/lib/apiClient.ts`:** somente enviar o header `'Content-Type': 'application/json'` quando a requisição possuir `body` não-vazio (eliminando o erro 400 do Fastify 5 em todos os `DELETE` do sistema).
+  2. Investigar `POST /api/v1/payroll/periods` em `payrollPeriodRoutes.ts` e logs da VPS para identificar e corrigir a causa do `502 Bad Gateway` (ex.: crash não tratado, timeout ou queda momentânea durante criação de competência).
+  3. Validar criação e exclusão de competências de folha ao vivo na VPS.
+
+#### `V11.5-05` — Modal "Pré-Folha & Críticas de Auditoria": Corrigir Fundo/Backdrop e Corte Lateral (Print 3)
+- **Problema Visual (Print 3):**
+  - Na tela **Folha de Pagamento → Motor de Cálculo**, o modal *"Pré-Folha & Críticas de Auditoria"* está preso dentro do container da aba (sem `createPortal`), ficando descentralizado, com o lado direito cortado (cards e botões *"Reauditar"* / *"Fechar"* cortados) e backdrop desalinhado.
+- **Ações Técnicas:**
+  1. Encapsular o modal de Pré-Folha & Críticas de Auditoria (e revisar demais modais de `Payroll/Calculations.tsx`) com `createPortal(..., document.body)` em overlay `fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm`.
+  2. Ajustar largura responsiva (`max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col`) garantindo visualização perfeita em desktop e mobile sem nenhum corte horizontal.
+
+#### `V11.5-06` — Central de Documentos → Modelos de Documentos: Implementar CRUD nos Botões + Corrigir Acentuação UTF-8 (Print 4)
+- **Problemas Reportados (Print 4):**
+  1. Os botões **"+ Novo Modelo"**, **Editar (lápis)** e **Excluir (lixeira)** em `apps/web/src/pages/Documents/Templates.tsx` não executam nenhuma ação.
+  2. Os títulos inseridos pelo seed da Migration 0056 estão com acentuação corrompida (`Declara????o de Op????o de Vale-Transporte` e `CLT Art. 59 ?? 5??`) devido à codificação do pipe Windows-1252.
+- **Ações Técnicas:**
+  1. Implementar em `Templates.tsx`:
+     - Modal (via `createPortal`) de **Criar / Editar Modelo de Documento** (Título, Categoria, Versão, Conteúdo com suporte a variáveis como `{{colaborador_nome}}`, `{{colaborador_cpf}}`, `{{salario_base}}`).
+     - Ação de **Excluir** (soft delete `deleted_at = now()`) protegida por `confirmDialog` + `toast`.
+     - Tradução correta da categoria `DECLARATION` ➔ `Declaração` (hoje cai em `OUTROS`).
+  2. Corrigir os registros de `public.document_templates` na VPS via SQL com UTF-8 limpo (*"Acordo Individual de Banco de Horas (CLT Art. 59 § 5º)"* e *"Declaração de Opção de Vale-Transporte"*).
+
+#### `V11.5-07` — Exportações & Integrações (Contabilidade & ERP): Traduzir Tipos e Status de Competência para PT-BR (Print 5)
+- **Problema Reportado (Print 5):**
+  - O seletor de competência em `AccountingHub.tsx` exibe os enums em inglês: `11/2026 — THIRTEENTH_SINGLE (DRAFT)`, `THIRTEENTH_2 (DRAFT)`, `THIRTEENTH_1 (DRAFT)`, `MONTHLY (DRAFT)`.
+- **Ações Técnicas:**
+  1. Criar helper centralizado de tradução de tipos e status de folha (`formatPayrollPeriodType` e `formatPayrollPeriodStatus`):
+     - `MONTHLY` ➔ `Folha Mensal`
+     - `THIRTEENTH_1` ➔ `13º Salário (1ª Parcela)`
+     - `THIRTEENTH_2` ➔ `13º Salário (2ª Parcela)`
+     - `THIRTEENTH_SINGLE` ➔ `13º Salário (Parcela Única)`
+     - `VACATION` ➔ `Férias`
+     - `TERMINATION` ➔ `Rescisão`
+     - `COMPLEMENTARY` ➔ `Folha Complementar`
+     - `PLR` ➔ `PLR`
+     - `DRAFT` ➔ `Rascunho` | `OPEN` ➔ `Aberta` | `CALCULATED` ➔ `Calculada` | `CLOSED` ➔ `Fechada` | `PAID` ➔ `Paga`.
+  2. Aplicar o helper em `AccountingHub.tsx` e auditar outros seletores/tabelas de competências (eSocial, Folha, Relatórios) para garantir 100% da interface em Português do Brasil.
+
+### Checklist de Execução da Fase V11.5 (1 Item de Cada Vez)
+- [ ] **V11.5-01** — Alertas & Observabilidade: liberar `system_operational_alerts` (403) + redesign visual claro (Print 1)
+- [ ] **V11.5-02** — Sessões Ativas: corrigir/validar `GET /api/v1/auth/sessions?all=true` (500)
+- [ ] **V11.5-03** — Usuários: trocar "Convidar Usuário" por "Criar Usuário" com e-mail e senha (Print 2)
+- [ ] **V11.5-04** — Folha: corrigir `DELETE` sem body no `apiClient.ts` (400) e `POST /api/v1/payroll/periods` (502)
+- [ ] **V11.5-05** — Modal Pré-Folha & Críticas de Auditoria: corrigir portal, backdrop e corte lateral (Print 3)
+- [ ] **V11.5-06** — Modelos de Documentos: implementar botões Criar/Editar/Excluir + corrigir acentuação UTF-8 (Print 4)
+- [ ] **V11.5-07** — Contabilidade & ERP: traduzir dropdown de competências e status para PT-BR (Print 5)
+
+---
+
 ## FASE V12 — DHO (Desenvolvimento Humano & Organizacional), Organograma Vivo com Liderança Compartilhada, Avaliação 360º Executiva e Super-App PWA (Colaborador & Líder)
 
 **Status:** 📋 PLANEJADA / AGUARDANDO APROVAÇÃO PARA INÍCIO  

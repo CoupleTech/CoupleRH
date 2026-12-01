@@ -1568,7 +1568,8 @@ A plataforma deve gerenciar vínculos trabalhistas, documentos, jornadas, folha 
 
 ### 47. FASE V12 (PLANEJAMENTO): DHO (Desenvolvimento Humano & Organizacional), Organograma Vivo com Liderança Compartilhada, Avaliação 360º Executiva e Super-App PWA
 
-- **Status:** Planejada e registrada em `fase.md` em 30/11/2026 (aguardando autorização do usuário para início da execução sequencial `V12-01` → `V12-07`).
+- **Pré-Requisito Bloqueante:** Conclusão integral da **FASE V11.5** (7 itens de saneamento final e polimento visual registrados em `fase.md`: `V11.5-01` Alertas & Observabilidade 403/UI, `V11.5-02` Sessões Ativas 500, `V11.5-03` Criação Direta de Usuário com E-mail e Senha, `V11.5-04` `DELETE` sem body 400 + `POST /payroll/periods` 502, `V11.5-05` Modal Pré-Folha via Portal, `V11.5-06` CRUD de Modelos de Documentos + UTF-8, `V11.5-07` Tradução PT-BR de Competências/Status).
+- **Status:** Planejada e registrada em `fase.md` em 30/11/2026 (aguardando conclusão da Fase V11.5 e autorização do usuário para início da execução sequencial `V12-01` → `V12-07`).
 - **Decisões Arquiteturais Principais:**
   1. **Organograma Vivo Multi-Líder (`org_units`, `org_unit_leaders`, `org_unit_members`)**: Suporte nativo a **Liderança Compartilhada (2 ou mais líderes por área)**, alocação matricial e liderança interina com vigência (`valid_from`/`valid_until`), governando automaticamente permissões de visualização de equipe (Banco de Horas, Ponto e Férias) e roteamento de aprovações (`ANY_LEADER` ou `ALL_LEADERS`).
   2. **Avaliação 360º Guiada pelo Organograma com Sigilo Blindado**: Geração automática de matriz (`SELF`, `LEADER_TO_SUBORDINATE`, `SUBORDINATE_TO_LEADER`, `PEER`) contemplando co-liderança, protegida por RLS no PostgreSQL + permissão RBAC exclusiva `view_dho_results` (somente Gerente de RH/DHO visualiza resultados consolidados, Matriz 9-Box, Radar 360º / Blind Spots, Mapa de Calor por Área e Relatório Executivo em PDF/Apresentação).
